@@ -1,0 +1,37 @@
+services:
+  llama:
+    build: .
+    image: llama-server-dual-p100:latest
+    container_name: llama-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      # Put your Qwen 3.8 27B Q4 GGUF in ./models/
+      - ./models:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              # Expose BOTH P100s to the container
+              count: all
+              capabilities: [gpu]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    command:
+      - --model
+      - /models/qwen3.8-27b-q4.gguf
+      - --n-gpu-layers
+      - "999"          # offload all layers to the GPUs
+      - --tensor-split
+      - "1,1"           # split weights evenly across the two P100s
+      - --ctx-size
+      - "16384"
+      - --n-parallel
+      - "4"             # 4 concurrent slots (watch VRAM — P100 has 16GB each)
+      - --port
+      - "8080"
+      - --host
+      - "0.0.0.0"
+      # - --flash-attn    # enable if your build supports it (faster KV)
